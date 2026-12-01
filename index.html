@@ -1,5 +1,44 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>مكة فون</title>
-<style>body{font-family:system-ui;margin:0;background:#f4f6f8}header{background:#0b5;color:#fff;padding:12px}main{padding:12px;max-width:700px;margin:auto}nav button{margin:2px;padding:8px 12px}input,select{padding:8px;margin:3px;width:calc(50% - 10px)}.card{background:#fff;padding:10px;margin:8px 0;border-radius:8px}button{padding:8px 14px}</style></head><body>
-<header><b>مكة فون</b> - المخزون والمبيعات</header><main id="m"></main>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0f766e"><title>مكة فون</title>
+<style>
+:root{--g:#0f766e;--g2:#14b8a6;--ink:#0f172a;--mut:#64748b;--bg:#f1f5f9;--card:#fff;--line:#e2e8f0;--red:#dc2626;--amb:#d97706}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:"Segoe UI",Tahoma,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:16px}
+header{position:sticky;top:0;z-index:5;background:linear-gradient(135deg,var(--g),#115e59);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;padding-top:max(14px,env(safe-area-inset-top))}
+header h1{margin:0;font-size:19px}header small{display:block;opacity:.8;font-size:12px;margin-top:2px}
+.out{background:#ffffff26;border:0;color:#fff;border-radius:10px;padding:8px 12px;font-size:14px}
+main{padding:14px 14px 100px;max-width:640px;margin:auto}
+.card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0f172a14}
+h2{font-size:17px;margin:4px 2px 12px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 2px 5px}
+input,select{width:100%;height:50px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;font-size:17px;background:#fff;font-family:inherit;color:var(--ink)}
+input:focus,select:focus{outline:0;border-color:var(--g2);box-shadow:0 0 0 3px #14b8a638}
+.btn{width:100%;height:56px;border:0;border-radius:14px;font-size:18px;font-weight:700;background:var(--g);color:#fff;margin-top:14px;font-family:inherit}
+.btn:active{transform:scale(.98)}.btn.sec{background:#e6f4f2;color:var(--g);margin-top:10px;height:50px;font-size:16px}
+.btn.big{height:64px;font-size:20px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.prods{display:grid;gap:8px;max-height:300px;overflow:auto;margin-top:10px}
+.p{display:flex;justify-content:space-between;align-items:center;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;background:#fff;font-size:16px;font-family:inherit;text-align:right;width:100%}
+.p.sel{border-color:var(--g);background:#ecfdf5}.p b{display:block}.p span{color:var(--mut);font-size:13px}.p .pr{font-weight:800;color:var(--g);font-size:17px;text-align:left}
+.step{display:flex;align-items:center;gap:10px}.step button{width:56px;height:56px;border-radius:14px;border:0;background:#e6f4f2;color:var(--g);font-size:28px;font-weight:700}
+.step input{text-align:center;height:56px;font-size:22px;font-weight:700}
+.total{display:flex;justify-content:space-between;align-items:center;background:#ecfdf5;border-radius:14px;padding:14px;margin-top:14px;font-weight:700}.total b{font-size:24px;color:var(--g)}
+.badge{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;background:#dcfce7;color:#166534}
+.badge.low{background:#fef3c7;color:var(--amb)}.badge.zero{background:#fee2e2;color:var(--red)}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}.kpi{background:#fff;border-radius:16px;padding:16px;box-shadow:0 1px 3px #0f172a14}.kpi span{color:var(--mut);font-size:13px}.kpi b{display:block;font-size:26px;margin-top:6px}
+.kpi.wide{grid-column:1/3;background:linear-gradient(135deg,var(--g),#115e59);color:#fff}.kpi.wide span{color:#ffffffcc}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px}.item .n{font-weight:700}.item .s{color:var(--mut);font-size:13px;margin-top:3px}
+.debt{color:var(--red);font-weight:800}
+nav{position:fixed;bottom:0;inset-inline:0;background:#fff;display:flex;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{flex:1;border:0;background:none;padding:9px 2px 8px;font-size:11.5px;color:var(--mut);font-family:inherit}
+nav button i{display:block;font-style:normal;font-size:22px;margin-bottom:2px}
+nav button.on{color:var(--g);font-weight:800}nav button.on i{transform:translateY(-1px)}
+#toast{position:fixed;top:78px;inset-inline:16px;z-index:20;background:var(--ink);color:#fff;padding:14px;border-radius:14px;text-align:center;font-weight:600;opacity:0;pointer-events:none;transition:.25s;transform:translateY(-10px)}
+#toast.show{opacity:1;transform:none}#toast.err{background:var(--red)}#toast.ok{background:var(--g)}
+.empty{text-align:center;color:var(--mut);padding:24px}
+.login{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:24px;max-width:420px;margin:auto}
+.logo{width:76px;height:76px;border-radius:22px;background:linear-gradient(135deg,var(--g),var(--g2));color:#fff;display:grid;place-items:center;font-size:38px;margin:0 auto 14px}
+.scan{position:fixed;inset:0;background:#000e;z-index:30;padding:16px;display:flex;flex-direction:column;justify-content:center}
+</style></head><body>
+<div id="toast"></div><div id="app"></div>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script type="module" src="app.js"></script></body></html>
