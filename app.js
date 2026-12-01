@@ -1,29 +1,52 @@
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
 import {SUPABASE_URL,SUPABASE_ANON_KEY} from "./config.js";
-const sb=createClient(SUPABASE_URL,SUPABASE_ANON_KEY);const m=document.getElementById("m");
+const sb=createClient(SUPABASE_URL,SUPABASE_ANON_KEY);const app=document.getElementById("app");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let role="seller";
-function scan(cb){const o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:#000d;z-index:9;padding:12px";o.innerHTML='<div id=rd style="background:#fff"></div><button id=xc style="margin-top:10px">إغلاق</button>';document.body.appendChild(o);
+const $=id=>document.getElementById(id);const fmt=n=>Number(n||0).toLocaleString("en-US");
+let role="seller",tab="sell",toastT;
+function toast(msg,type=""){const t=$("toast");t.textContent=msg;t.className="show "+type;clearTimeout(toastT);toastT=setTimeout(()=>t.className="",2600)}
+function scan(cb){const o=document.createElement("div");o.className="scan";o.innerHTML='<div id="rd" style="background:#fff;border-radius:14px;overflow:hidden"></div><button class="btn" id="xc" style="background:#fff;color:#0f172a">إغلاق</button>';document.body.appendChild(o);
  const h=new Html5Qrcode("rd");const done=async()=>{try{await h.stop()}catch(e){}o.remove()};
- h.start({facingMode:"environment"},{fps:10,qrbox:250},t=>{done();cb(t)}).catch(e=>{alert("تعذر فتح الكاميرا: "+e);o.remove()});o.querySelector("#xc").onclick=done}
+ h.start({facingMode:"environment"},{fps:10,qrbox:250},t=>{done();cb(t)}).catch(e=>{toast("تعذر فتح الكاميرا، اسمح بالوصول للكاميرا","err");o.remove()});o.querySelector("#xc").onclick=done}
 async function boot(){const{data:{session}}=await sb.auth.getSession();if(!session)return login();
- const{data:p}=await sb.from("profiles").select("role").eq("id",session.user.id).single();role=p?.role||"seller";home("sell");}
-function login(){m.innerHTML=`<div class=card><input id=e type=email placeholder="الإيميل"><input id=p type=password placeholder="كلمة السر"><button id=b>دخول</button></div>`;
- b.onclick=async()=>{const{error}=await sb.auth.signInWithPassword({email:e.value,password:p.value});error?alert(error.message):boot()}}
-function nav(){return `<nav><button data-t=sell>بيع</button><button data-t=stock>المخزون</button>${role=="owner"?"<button data-t=buy>شراء من مورد</button><button data-t=sup>الموردين</button><button data-t=rep>تقرير</button>":""}<button data-t=out>خروج</button></nav>`}
-async function home(t){m.innerHTML=nav()+`<div id=v></div>`;m.querySelectorAll("nav button").forEach(x=>x.onclick=()=>x.dataset.t=="out"?sb.auth.signOut().then(boot):home(x.dataset.t));
- const v=document.getElementById("v");
- const{data:prods}=await sb.from("products").select("*").order("name");
- if(t=="sell"){v.innerHTML=`<div class=card><select id=pr>${prods.filter(x=>x.qty>0).map(x=>`<option value=${x.id} data-p=${x.price}>${esc(x.name)} (${x.qty}) - ${x.price}</option>`).join("")}</select><input id=q type=number value=1 min=1><input id=up type=number placeholder="السعر"><button id=go>تسجيل بيع</button> <button id=sc>مسح كود بالكاميرا</button></div>`;
-  sc.onclick=()=>scan(c=>{const p=prods.find(x=>x.imei==c&&x.qty>0);if(!p)return alert("الكود غير موجود أو نفد: "+c);pr.value=p.id;q.value=1});
-  go.onclick=async()=>{const o=pr.selectedOptions[0];const{error}=await sb.from("sales").insert({product_id:+pr.value,qty:+q.value,unit_price:+(up.value||o.dataset.p)});error?alert(error.message):home("sell")}}
- if(t=="stock"){v.innerHTML=(role=="owner"?`<div class=card><input id=n placeholder="اسم المنتج"><input id=im placeholder="IMEI (اختياري)"><input id=c type=number placeholder="التكلفة"><input id=pp type=number placeholder="سعر البيع"><button id=add>إضافة منتج</button> <button id=si>مسح IMEI/باركود</button></div>`:"")+prods.map(x=>`<div class=card>${esc(x.name)} | كمية: ${x.qty} | بيع: ${x.price}${role=="owner"?` | تكلفة: ${x.cost}`:""}</div>`).join("");
-  if(role=="owner")si.onclick=()=>scan(c=>{im.value=c});
-  if(role=="owner")add.onclick=async()=>{const{error}=await sb.from("products").insert({name:n.value,imei:im.value||null,cost:+c.value,price:+pp.value});error?alert(error.message):home("stock")}}
- if(t=="sup"){const{data:s}=await sb.from("suppliers").select("*");v.innerHTML=`<div class=card><input id=sn placeholder="اسم المورد"><input id=sp placeholder="تليفون"><button id=sa>إضافة</button></div>`+s.map(x=>`<div class=card>${esc(x.name)} ${esc(x.phone)} | المستحق له: ${x.balance}</div>`).join("");
-  sa.onclick=async()=>{await sb.from("suppliers").insert({name:sn.value,phone:sp.value});home("sup")}}
- if(t=="buy"){const{data:s}=await sb.from("suppliers").select("*");v.innerHTML=`<div class=card><select id=bp>${prods.map(x=>`<option value=${x.id}>${esc(x.name)}</option>`).join("")}</select><select id=bs>${s.map(x=>`<option value=${x.id}>${esc(x.name)}</option>`).join("")}</select><input id=bq type=number placeholder="الكمية"><input id=bc type=number placeholder="تكلفة الوحدة"><input id=bd type=number placeholder="المدفوع"><button id=bg>تسجيل شراء</button></div>`;
-  bg.onclick=async()=>{const{error}=await sb.from("purchases").insert({product_id:+bp.value,supplier_id:+bs.value,qty:+bq.value,unit_cost:+bc.value,paid:+(bd.value||0)});error?alert(error.message):home("buy")}}
- if(t=="rep"){const d=new Date();d.setHours(0,0,0,0);const{data:s}=await sb.from("sales").select("qty,unit_price,product_id").gte("created_at",d.toISOString());const cost=Object.fromEntries(prods.map(p=>[p.id,p.cost]));
-  const rev=s.reduce((a,x)=>a+x.qty*x.unit_price,0),pr=s.reduce((a,x)=>a+x.qty*(x.unit_price-cost[x.product_id]),0);v.innerHTML=`<div class=card>مبيعات اليوم: ${rev}<br>الربح: ${pr}<br>عدد العمليات: ${s.length}</div>`}}
+ const{data:p}=await sb.from("profiles").select("role").eq("id",session.user.id).single();role=p?.role||"seller";tab="sell";render()}
+function login(){app.innerHTML=`<div class="login"><div class="logo">📱</div><h1 style="text-align:center;margin:0 0 4px">مكة فون</h1><p style="text-align:center;color:var(--mut);margin:0 0 20px">المخزون والمبيعات</p><div class="card"><label>الإيميل</label><input id="e" type="email" inputmode="email" autocomplete="username" dir="ltr"><label>كلمة السر</label><input id="p" type="password" autocomplete="current-password" dir="ltr"><button class="btn" id="b">دخول</button></div></div>`;
+ const go=async()=>{$("b").disabled=true;const{error}=await sb.auth.signInWithPassword({email:$("e").value.trim(),password:$("p").value});$("b").disabled=false;error?toast("الإيميل أو كلمة السر غلط","err"):boot()};$("b").onclick=go;$("p").onkeydown=e=>{if(e.key=="Enter")go()}}
+const tabs=()=>[["sell","🛒","بيع"],["stock","📦","المخزون"],...(role=="owner"?[["buy","📥","شراء"],["sup","🚚","الموردين"],["rep","📊","التقرير"]]:[])];
+function shell(inner){app.innerHTML=`<header><div><h1>مكة فون</h1><small>${role=="owner"?"المالك":"بائع"}</small></div><button class="out" id="lo">خروج</button></header><main>${inner}</main><nav>${tabs().map(t=>`<button data-t="${t[0]}" class="${t[0]==tab?"on":""}"><i>${t[1]}</i>${t[2]}</button>`).join("")}</nav>`;
+ $("lo").onclick=()=>sb.auth.signOut().then(boot);app.querySelectorAll("nav button").forEach(x=>x.onclick=()=>{tab=x.dataset.t;render()})}
+async function render(){shell('<div class="empty">جاري التحميل...</div>');const main=app.querySelector("main");
+ const{data:prods}=await sb.from("products").select("*").order("name");const P=prods||[];
+ if(tab=="sell")sellView(main,P);if(tab=="stock")stockView(main,P);if(tab=="sup")supView(main);if(tab=="buy")buyView(main,P);if(tab=="rep")repView(main,P)}
+function sellView(v,P){let sel=null,q=1;const av=P.filter(x=>x.qty>0);
+ v.innerHTML=`<div class="card"><h2>بيع سريع</h2><div class="row"><input id="s" placeholder="🔍 ابحث عن منتج"><button class="btn sec" id="sc" style="margin:0;flex:0 0 130px;height:50px">📷 مسح كود</button></div><div class="prods" id="pl"></div></div>
+ <div class="card" id="det" style="display:none"><label>الكمية</label><div class="step"><button id="mn">−</button><input id="q" type="number" inputmode="numeric" value="1" min="1"><button id="pl2">+</button></div><label>سعر الوحدة (عدله لو فيه خصم)</label><input id="up" type="number" inputmode="decimal"><div class="total"><span>الإجمالي</span><b id="tt">0</b></div><button class="btn big" id="go">✅ تسجيل البيع</button></div>`;
+ const draw=()=>{const k=$("s").value.trim().toLowerCase();const l=av.filter(x=>!k||x.name.toLowerCase().includes(k)||(x.imei||"").includes(k));
+  $("pl").innerHTML=l.length?l.map(x=>`<button class="p ${sel&&sel.id==x.id?"sel":""}" data-i="${x.id}"><div><b>${esc(x.name)}</b><span>متاح: ${x.qty}</span></div><div class="pr">${fmt(x.price)}</div></button>`).join(""):'<div class="empty">مفيش منتجات متاحة</div>';
+  $("pl").querySelectorAll(".p").forEach(b=>b.onclick=()=>pick(av.find(x=>x.id==b.dataset.i)))};
+ const tot=()=>{$("tt").textContent=fmt((+$("q").value||0)*(+$("up").value||0))};
+ const pick=p=>{sel=p;q=1;$("q").value=1;$("up").value=p.price;$("det").style.display="block";draw();tot();$("det").scrollIntoView({behavior:"smooth",block:"nearest"})};
+ $("s").oninput=draw;$("q").oninput=tot;$("up").oninput=tot;
+ $("mn").onclick=()=>{$("q").value=Math.max(1,+$("q").value-1);tot()};$("pl2").onclick=()=>{$("q").value=Math.min(sel.qty,+$("q").value+1);tot()};
+ $("sc").onclick=()=>scan(c=>{const p=av.find(x=>x.imei==c);p?pick(p):toast("الكود غير موجود أو نفد: "+c,"err")});
+ $("go").onclick=async()=>{if(!sel)return;$("go").disabled=true;const{error}=await sb.from("sales").insert({product_id:+sel.id,qty:+$("q").value,unit_price:+$("up").value});
+  if(error){$("go").disabled=false;return toast(error.message,"err")}toast("تم تسجيل البيع ✓","ok");render()};draw()}
+function stockView(v,P){const own=role=="owner";
+ v.innerHTML=(own?`<div class="card"><h2>إضافة منتج</h2><label>اسم المنتج</label><input id="n"><label>IMEI أو باركود (اختياري)</label><div class="row"><input id="im" dir="ltr"><button class="btn sec" id="si" style="margin:0;flex:0 0 90px;height:50px">📷</button></div><div class="row"><div><label>التكلفة</label><input id="c" type="number" inputmode="decimal"></div><div><label>سعر البيع</label><input id="pp" type="number" inputmode="decimal"></div></div><button class="btn" id="add">إضافة المنتج</button></div>`:"")+
+ `<div class="card"><h2>المخزون (${P.length})</h2><input id="f" placeholder="🔍 بحث"><div id="l" style="margin-top:8px"></div></div>`;
+ const draw=()=>{const k=$("f").value.trim().toLowerCase();const l=P.filter(x=>!k||x.name.toLowerCase().includes(k));
+  $("l").innerHTML=l.length?l.map(x=>`<div class="item" style="padding:12px 0;border-top:1px solid var(--line)"><div><div class="n">${esc(x.name)}</div><div class="s">بيع ${fmt(x.price)}${own?` · تكلفة ${fmt(x.cost)}`:""}</div></div><span class="badge ${x.qty==0?"zero":x.qty<=2?"low":""}">${x.qty==0?"خلص":x.qty+" قطعة"}</span></div>`).join(""):'<div class="empty">لا يوجد منتجات</div>'};$("f").oninput=draw;draw();
+ if(own){$("si").onclick=()=>scan(c=>{$("im").value=c});$("add").onclick=async()=>{if(!$("n").value.trim())return toast("اكتب اسم المنتج","err");const{error}=await sb.from("products").insert({name:$("n").value.trim(),imei:$("im").value||null,cost:+$("c").value,price:+$("pp").value});error?toast(error.message,"err"):(toast("تمت الإضافة ✓","ok"),render())}}}
+async function supView(v){const{data:s}=await sb.from("suppliers").select("*");const S=s||[];
+ v.innerHTML=`<div class="card"><h2>إضافة مورد</h2><label>اسم المورد</label><input id="sn"><label>التليفون</label><input id="sp" type="tel" dir="ltr"><button class="btn" id="sa">إضافة</button></div><div class="card"><h2>الموردين</h2>${S.length?S.map(x=>`<div class="item" style="padding:12px 0;border-top:1px solid var(--line)"><div><div class="n">${esc(x.name)}</div><div class="s" dir="ltr" style="text-align:right">${esc(x.phone)}</div></div><div style="text-align:left"><div class="s">المستحق له</div><div class="${x.balance>0?"debt":"n"}">${fmt(x.balance)}</div></div></div>`).join(""):'<div class="empty">لا يوجد موردين</div>'}</div>`;
+ $("sa").onclick=async()=>{if(!$("sn").value.trim())return toast("اكتب اسم المورد","err");const{error}=await sb.from("suppliers").insert({name:$("sn").value.trim(),phone:$("sp").value});error?toast(error.message,"err"):(toast("تمت الإضافة ✓","ok"),render())}}
+async function buyView(v,P){const{data:s}=await sb.from("suppliers").select("*");const S=s||[];
+ if(!S.length||!P.length){v.innerHTML=`<div class="card empty">لازم تضيف ${!S.length?"مورد":"منتج"} الأول عشان تسجل شراء.</div>`;return}
+ v.innerHTML=`<div class="card"><h2>شراء من مورد</h2><label>المنتج</label><select id="bp">${P.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select><label>المورد</label><select id="bs">${S.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select><div class="row"><div><label>الكمية</label><input id="bq" type="number" inputmode="numeric"></div><div><label>تكلفة الوحدة</label><input id="bc" type="number" inputmode="decimal"></div></div><label>المدفوع للمورد</label><input id="bd" type="number" inputmode="decimal" value="0"><div class="total"><span>المتبقي على المورد</span><b id="rm">0</b></div><button class="btn big" id="bg">تسجيل الشراء</button></div>`;
+ const calc=()=>{$("rm").textContent=fmt((+$("bq").value||0)*(+$("bc").value||0)-(+$("bd").value||0))};["bq","bc","bd"].forEach(i=>$(i).oninput=calc);
+ $("bg").onclick=async()=>{if(!(+$("bq").value>0))return toast("اكتب الكمية","err");const{error}=await sb.from("purchases").insert({product_id:+$("bp").value,supplier_id:+$("bs").value,qty:+$("bq").value,unit_cost:+$("bc").value,paid:+($("bd").value||0)});error?toast(error.message,"err"):(toast("تم تسجيل الشراء ✓","ok"),render())}}
+async function repView(v,P){const d=new Date();d.setHours(0,0,0,0);const{data:s}=await sb.from("sales").select("qty,unit_price,product_id").gte("created_at",d.toISOString());const S=s||[];const cost=Object.fromEntries(P.map(p=>[p.id,p.cost]));
+ const rev=S.reduce((a,x)=>a+x.qty*x.unit_price,0),pr=S.reduce((a,x)=>a+x.qty*(x.unit_price-cost[x.product_id]),0),stockVal=P.reduce((a,x)=>a+x.qty*x.cost,0),low=P.filter(x=>x.qty<=2);
+ v.innerHTML=`<h2>تقرير اليوم</h2><div class="kpis"><div class="kpi wide"><span>مبيعات اليوم</span><b>${fmt(rev)}</b></div><div class="kpi"><span>الربح</span><b style="color:var(--g)">${fmt(pr)}</b></div><div class="kpi"><span>عدد العمليات</span><b>${S.length}</b></div><div class="kpi wide" style="background:#fff;color:var(--ink)"><span style="color:var(--mut)">قيمة المخزون (بالتكلفة)</span><b>${fmt(stockVal)}</b></div></div>
+ <div class="card" style="margin-top:12px"><h2>قرب يخلص</h2>${low.length?low.map(x=>`<div class="item" style="padding:8px 0"><span>${esc(x.name)}</span><span class="badge ${x.qty==0?"zero":"low"}">${x.qty==0?"خلص":x.qty}</span></div>`).join(""):'<div class="empty">كله متوفر</div>'}</div>`}
 boot();
